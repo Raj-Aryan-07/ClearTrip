@@ -1,0 +1,8 @@
+Place your PNG screenshots in this folder with these exact names so README.md displays them automatically:
+
+1. 01-landing.png      -> Landing page & Quick AI Planner
+2. 02-route-map.png    -> Route tab + Interactive Red-Pin SVG Map
+3. 03-spend-split.png  -> Spend tab + Add/Edit Expense modal showing late-joiner rule
+4. 04-crew-qr.png      -> Crew & Invites tab showing member windows + Upload QR
+5. 05-settle-qr.png    -> Balances & Settle tab + Minimised Transfers / UPI QR modal
+6. 06-summary-audit.png -> Summary & Audit tab (Ledger Integrity gauge + Recharts)

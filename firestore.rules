@@ -1,0 +1,176 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function tripDoc(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId));
+    }
+
+    function isTripAdmin(tripId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && request.auth.uid in tripDoc(tripId).data.adminIds;
+    }
+
+    function isTripMember(tripId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid));
+    }
+
+    function isTripOpen(tripId) {
+      return exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripDoc(tripId).data.status == 'open';
+    }
+
+    match /trips/{tripId} {
+      // Allow signed-in lookup by exact joinCode or trips owned by user;
+      // private ledger details (members/UPIs, expenses, stops, audit) are isolated to trip members below.
+      allow get: if isSignedIn();
+      allow list: if isSignedIn()
+        && (request.auth.uid in resource.data.adminIds
+            || request.auth.uid in resource.data.memberUids
+            || request.query.limit <= 1);
+
+      allow create: if isSignedIn()
+        && request.auth.uid in request.resource.data.adminIds
+        && request.resource.data.adminIds.size() > 0
+        && request.auth.uid in request.resource.data.get('memberUids', [request.auth.uid])
+        && request.resource.data.status == 'open'
+        && request.resource.data.id == tripId;
+
+      // Only Trip Admins can modify trip settings, budget guard, or close/reopen the trip;
+      // joined members may append their own uid to memberUids and remove their claimed placeholder once.
+      allow update: if (isTripAdmin(tripId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.adminIds.size() > 0)
+        || (isSignedIn()
+            && isTripOpen(tripId)
+            && isTripMember(tripId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'unclaimedPlaceholders'])
+            && request.auth.uid in request.resource.data.memberUids
+            && request.resource.data.memberUids.hasAll(resource.data.get('memberUids', []))
+            && request.resource.data.memberUids.toSet().difference(resource.data.get('memberUids', []).toSet()).hasOnly([request.auth.uid])
+            && (
+              request.resource.data.get('unclaimedPlaceholders', []) == resource.data.get('unclaimedPlaceholders', [])
+              || (
+                get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '') != ''
+                && resource.data.get('unclaimedPlaceholders', []).hasAll(request.resource.data.get('unclaimedPlaceholders', []))
+                && resource.data.get('unclaimedPlaceholders', []).size() - request.resource.data.get('unclaimedPlaceholders', []).size() <= 1
+              )
+            ));
+      allow delete: if isTripAdmin(tripId);
+
+      match /members/{memberId} {
+        allow read: if isTripMember(tripId)
+          || isTripAdmin(tripId)
+          || (isSignedIn() && memberId == request.auth.uid);
+
+        // Self-join on open trip as 'member' only (uid must match caller), or Admin creating placeholders
+        allow create: if (isTripAdmin(tripId) && request.resource.data.tripId == tripId)
+          || (isSignedIn()
+              && isTripOpen(tripId)
+              && memberId == request.auth.uid
+              && request.resource.data.id == memberId
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.tripId == tripId
+              && request.resource.data.role == 'member'
+              && request.resource.data.get('placeholder', false) == false);
+
+        // Admins can update any member; regular members can update only their own UPI/QR
+        // (or finalize a one-time placeholder claim transitioning claimingPlaceholderId -> claimed)
+        allow update: if isTripAdmin(tripId)
+          || (isSignedIn()
+              && isTripOpen(tripId)
+              && memberId == request.auth.uid
+              && request.resource.data.id == resource.data.id
+              && request.resource.data.uid == resource.data.uid
+              && request.resource.data.role == resource.data.role
+              && request.resource.data.tripId == resource.data.tripId
+              && request.resource.data.get('upiQrDataUrl', '').size() <= 145000
+              && (
+                (request.resource.data.isActive == resource.data.isActive
+                 && request.resource.data.periods == resource.data.periods)
+                || (resource.data.get('claimingPlaceholderId', '') != ''
+                    && request.resource.data.get('claimingPlaceholderId', '') == '')
+              ));
+
+        allow delete: if isTripAdmin(tripId)
+          || (isTripMember(tripId)
+              && isTripOpen(tripId)
+              && resource.data.get('placeholder', false) == true
+              && get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '') == memberId);
+      }
+
+      match /stops/{stopId} {
+        allow read: if isTripMember(tripId) || isTripAdmin(tripId);
+        allow create, update: if (isTripMember(tripId) || isTripAdmin(tripId))
+          && isTripOpen(tripId)
+          && request.resource.data.tripId == tripId;
+        allow delete: if (isTripMember(tripId) || isTripAdmin(tripId)) && isTripOpen(tripId);
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isTripMember(tripId) || isTripAdmin(tripId);
+        allow create: if (isTripMember(tripId) || isTripAdmin(tripId))
+          && isTripOpen(tripId)
+          && request.resource.data.tripId == tripId
+          && request.resource.data.amountMinor is int
+          && request.resource.data.amountMinor > 0
+          && request.resource.data.amountMinor <= 100000000
+          && (request.resource.data.get('overrideIncluded', []).size() == 0 || isTripAdmin(tripId));
+        allow update: if (isTripMember(tripId) || isTripAdmin(tripId))
+          && isTripOpen(tripId)
+          && request.resource.data.tripId == tripId
+          && request.resource.data.amountMinor is int
+          && request.resource.data.amountMinor > 0
+          && request.resource.data.amountMinor <= 100000000
+          && (
+            request.resource.data.get('overrideIncluded', []) == resource.data.get('overrideIncluded', [])
+            || isTripAdmin(tripId)
+            || (
+              get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '') != ''
+              && get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '') in resource.data.get('overrideIncluded', [])
+              && request.resource.data.get('overrideIncluded', []).toSet().difference(resource.data.get('overrideIncluded', []).toSet()).hasOnly([request.auth.uid])
+              && resource.data.get('overrideIncluded', []).toSet().difference(request.resource.data.get('overrideIncluded', []).toSet()).hasOnly([get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '')])
+            )
+          );
+        allow delete: if isTripAdmin(tripId) && isTripOpen(tripId);
+      }
+
+      match /settlements/{paymentId} {
+        allow read: if isTripMember(tripId) || isTripAdmin(tripId);
+        allow create: if (isTripMember(tripId) || isTripAdmin(tripId))
+          && isTripOpen(tripId)
+          && request.resource.data.tripId == tripId
+          && request.resource.data.amountMinor is int
+          && request.resource.data.amountMinor > 0
+          && request.resource.data.amountMinor <= 100000000;
+        allow update: if isTripOpen(tripId)
+          && (
+            isTripAdmin(tripId)
+            || (
+              isTripMember(tripId)
+              && request.resource.data.tripId == tripId
+              && request.resource.data.amountMinor == resource.data.amountMinor
+              && get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '') != ''
+              && (
+                resource.data.fromId == get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '')
+                || resource.data.toId == get(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.get('claimingPlaceholderId', '')
+              )
+            )
+          );
+        allow delete: if isTripAdmin(tripId) && isTripOpen(tripId);
+      }
+
+      match /audit/{entryId} {
+        allow read: if isTripMember(tripId) || isTripAdmin(tripId);
+        allow create: if (isTripMember(tripId) || isTripAdmin(tripId))
+          && request.resource.data.tripId == tripId;
+        // Append-only audit log: updates and deletes disabled
+        allow update, delete: if false;
+      }
+    }
+  }
+}
