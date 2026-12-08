@@ -211,22 +211,29 @@ firebase deploy --only hosting
 
 ## Screenshots
 
-*(Save your screenshots inside `docs/screenshots/` using the filenames below — they will render automatically on GitHub once committed.)*
-
-### Landing & AI Route Planner
+### 1. Landing & Live OpenRouter AI Route Planner
 ![Landing & AI Planner](docs/screenshots/01-landing.png)
 
-### Multi-Stop Route & Interactive Pinboard Map
+### 2. Multi-Stop Route & Interactive Pinboard Map
 ![Multi-Stop Route & Pinboard Map](docs/screenshots/02-route-map.png)
 
-### 3-Tap Expense Log & Late-Joiner Split Rules
-![Spend & Late-Joiner Rules](docs/screenshots/03-spend-split.png)
+### 3. AI Stop Suggestions (Travel Note, Sights & Local Food)
+![AI Stop Suggestions](docs/screenshots/03-Special.jpg)
 
-### Crew Eligibility Windows & UPI QR Upload
-![Crew & UPI QR](docs/screenshots/04-crew-qr.png)
+### 4. Return-Safe Budget Guard & 3-Tap Expense Ledger
+![Budget Guard & Expense Ledger](docs/screenshots/04-spend-split.png)
 
-### Balances, Exact Bitmask DP Settlement & UPI QR Modal
-![Settle & UPI QR](docs/screenshots/05-settle-qr.png)
+### 5. Expense Editor & Late-Joiner Protection
+![Expense Editor & Late-Joiner Rules](docs/screenshots/05-Special.jpg)
 
-### End-of-Trip Charts, SplitBot & Zero-Leakage Audit
-![Summary & Audit](docs/screenshots/06-summary-audit.png)
+### 6. Crew Eligibility Windows & UPI QR Upload
+![Crew & UPI QR](docs/screenshots/06-crew-qr.png)
+
+### 7. Balances, Exact Bitmask DP Settlement & UPI Pay
+![Settle & UPI Pay](docs/screenshots/07-settle-qr.png)
+
+### 8. SplitBot Interactive Ledger & Settlement Explainer
+![SplitBot Interactive Explainer](docs/screenshots/08-splitBot.png)
+
+### 9. End-of-Trip Charts, Audit Log & Zero-Leakage Proof
+![Summary & Audit](docs/screenshots/09-summary-audit.png)
