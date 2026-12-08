@@ -696,6 +696,7 @@ export async function findAndJoinTripByCode(params: {
                   }),
                   claimingPlaceholderId: deleteField(),
                 },
+                merge: true,
               },
               { kind: 'delete', ref: claimRef },
               {

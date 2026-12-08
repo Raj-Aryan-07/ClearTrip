@@ -16,11 +16,10 @@
 
 ---
 
-## Live Links, Video & 60-Second Judge Walkthrough
+## Live Links & 60-Second Judge Walkthrough
 
 - **Live Web App:** https://cleartrip-d58f1.web.app
-- **GitHub Repository:** `https://github.com/<your-username>/<your-repo>` *(replace with your pushed repo URL)*
-- **Demo Video (60–90s):** `<add-youtube-or-loom-link-optional>`
+- **GitHub Repository:** https://github.com/Raj-Aryan-07/ClearTrip
 
 ### 60-Second Judge Verification Path (`RAJ2026`)
 1. Open https://cleartrip-d58f1.web.app and click **Try Rajasthan Demo (Aman)** *(instant `RAJ2026` sandbox, zero sign-up needed)*.
